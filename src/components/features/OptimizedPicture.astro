@@ -1,0 +1,118 @@
+---
+import { Image, Picture } from 'astro:assets';
+
+type LayoutType = 'constrained' | 'full-width' | 'fixed' | 'none';
+type FitType = 'contain' | 'cover' | 'fill' | 'none' | 'scale-down';
+
+interface Props {
+  src: any;
+  alt: string;
+
+  layout?: LayoutType;
+  fit?: FitType;
+  position?: string;
+  priority?: boolean;
+  inferSize?: boolean;
+  sizes?: string;
+  loading?: 'lazy' | 'eager';
+  decoding?: 'async' | 'sync' | 'auto';
+  fetchpriority?: 'high' | 'low' | 'auto';
+
+  class?: string;
+  width?: number;
+  height?: number;
+  rounded?: boolean;
+
+  asPicture?: boolean;
+}
+
+const {
+  src,
+  alt,
+  class: className,
+  layout,
+  fit,
+  position,
+  priority = false,
+  inferSize,
+  sizes,
+  loading,
+  decoding,
+  fetchpriority,
+  width,
+  height,
+  asPicture = true,
+  rounded = true,
+} = Astro.props as Props;
+
+const pictureFormats: Array<'avif'> = ['avif'];
+
+const isRemote = typeof src === 'string' && /^(https?:)?\/\/.*/.test(src);
+
+const shouldInfer = inferSize ?? isRemote;
+
+const roundedForImg = rounded ? 'rounded-lg' : '';
+const roundedForPicture = rounded ? 'rounded-lg overflow-hidden' : '';
+const imgClass = [className, roundedForImg].filter(Boolean).join(' ');
+const pictureClass = [className, roundedForPicture].filter(Boolean).join(' ');
+
+const resolvedLoading = priority ? 'eager' : loading ?? 'lazy';
+const resolvedDecoding = decoding ?? 'async';
+const resolvedFetchpriority =
+  priority ? 'high' : fetchpriority ?? (resolvedLoading === 'lazy' ? 'low' : 'auto');
+
+const baseImgProps = {
+  alt,
+  class: imgClass,
+  ...(layout ? { layout } : {}),
+  ...(fit ? { fit } : {}),
+  ...(position ? { position } : {}),
+  ...(typeof width === 'number' ? { width } : {}),
+  ...(typeof height === 'number' ? { height } : {}),
+  priority,
+  loading: resolvedLoading,
+  decoding: resolvedDecoding,
+  fetchpriority: resolvedFetchpriority,
+  ...(sizes ? { sizes } : {}),
+};
+const basePictureProps = {
+  formats: pictureFormats,
+  fallbackFormat: 'avif' as const,
+  alt,
+  class: pictureClass,
+  ...(layout ? { layout } : {}),
+  ...(fit ? { fit } : {}),
+  ...(position ? { position } : {}),
+  ...(typeof width === 'number' ? { width } : {}),
+  ...(typeof height === 'number' ? { height } : {}),
+  priority,
+  loading: resolvedLoading,
+  decoding: resolvedDecoding,
+  fetchpriority: resolvedFetchpriority,
+  ...(sizes ? { sizes } : {}),
+};
+---
+
+{
+  isRemote && !shouldInfer ? (
+    <img
+      src={src}
+      alt={alt}
+      class={imgClass}
+      loading={resolvedLoading}
+      fetchpriority={resolvedFetchpriority}
+      decoding={resolvedDecoding}
+      {...(sizes ? { sizes } : {})}
+    />
+  ) : asPicture ? (
+    shouldInfer ? (
+      <Picture src={src as any} {...basePictureProps} inferSize={true} />
+    ) : (
+      <Picture src={src as any} {...basePictureProps} inferSize={false} />
+    )
+  ) : shouldInfer ? (
+    <Image src={src as any} {...baseImgProps} inferSize={true} />
+  ) : (
+    <Image src={src as any} {...baseImgProps} inferSize={false} />
+  )
+}
